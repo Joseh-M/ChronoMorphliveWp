@@ -72,7 +72,7 @@ ChronoMorphliveWp/
 ```
 Sign the release with your own keystore (Android Studio → Build → Generate Signed Bundle / APK).
 
-> **Note**: The Gradle Wrapper (`gradlew`) is generated the first time you open the project in Android Studio. After that, commit the `gradlew`, `gradlew.bat` and `gradle/wrapper/` files so CI works out of the box.
+> **Note**: The workflows use `gradle/actions/setup-gradle` and do **not** require a committed Gradle Wrapper. You can still generate one locally with Android Studio if you prefer.
 
 ## GitHub Actions
 
@@ -83,18 +83,14 @@ Two workflows are included under `.github/workflows/`:
 | **Android CI** | `android-ci.yml` | Push / PR to `main`/`master`/`develop` + manual | Builds debug APK and uploads it as an artifact |
 | **Release** | `release.yml` | Push of tags matching `v*` (e.g. `v1.0.0`) + manual | Builds release APK + AAB, uploads artifacts, and creates a GitHub Release |
 
-### Recommended first-time setup
-1. Open the project once in Android Studio so the Gradle Wrapper is created.
-2. Commit and push the wrapper files:
-   ```bash
-   git add gradlew gradlew.bat gradle/wrapper/
-   git commit -m "Add Gradle Wrapper for CI"
-   git push
-   ```
-3. For releases: create a tag and push it
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
+### Notes
+- The CI and Release workflows install Gradle automatically via `gradle/actions/setup-gradle`. No local `gradlew` is required.
+- For releases: create a tag and push it
+  ```bash
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+  The Release workflow will build the APK/AAB and attach them to a new GitHub Release.
    ```
    The Release workflow will build the APK/AAB and attach them to a new GitHub Release.
 

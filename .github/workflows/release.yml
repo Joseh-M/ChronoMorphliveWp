@@ -3,15 +3,15 @@ name: Release Build
 on:
   push:
     tags:
-      - 'v*'          # e.g. v1.0.0, v1.0.1
-  workflow_dispatch:  # Manual trigger from Actions tab
+      - 'v*'
+  workflow_dispatch:
 
 jobs:
   release:
     name: Build Release APK / AAB
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # Needed to create GitHub Release
+      contents: write
 
     steps:
       - name: Checkout
@@ -22,22 +22,19 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Grant execute permission
-        run: chmod +x gradlew || true
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
 
       - name: Build Release (unsigned)
-        run: |
-          if [ -f "./gradlew" ]; then
-            ./gradlew assembleRelease bundleRelease --stacktrace
-          else
-            echo "Gradle wrapper missing. Open project in Android Studio first to generate it."
-            exit 1
-          fi
+        run: gradle assembleRelease bundleRelease --stacktrace
 
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
@@ -47,8 +44,8 @@ jobs:
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
           retention-days: 30
+          if-no-files-found: warn
 
-      # Optional: Create a GitHub Release when a tag is pushed
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2

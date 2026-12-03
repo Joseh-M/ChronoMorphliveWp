@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChronoMorph Live WP</string>
+    <string name="wallpaper_description">Turn any images, GIFs or videos into stunning live wallpapers with effects, keyframes, collages, transitions and time-based switching. Fully offline, no ads.</string>
+    <string name="set_as_wallpaper">Set as Live Wallpaper</string>
+    <string name="preview">Preview</string>
+    <string name="apply">Apply</string>
+    <string name="cancel">Cancel</string>
+    <string name="settings">Settings</string>
+    <string name="add_media">Add Media</string>
+    <string name="add_folder">Add Folder</string>
+    <string name="reorder">Reorder</string>
+    <string name="effects">Effects</string>
+    <string name="text">Text</string>
+    <string name="transitions">Transitions</string>
+    <string name="collage">Collage</string>
+    <string name="keyframes">Keyframes</string>
+    <string name="audio">Audio</string>
+    <string name="quality">Quality</string>
+    <string name="themes">Themes</string>
+    <string name="duration">Duration</string>
+    <string name="opacity">Opacity</string>
+    <string name="no_ads">No Ads • Fully Offline</string>
+</resources>

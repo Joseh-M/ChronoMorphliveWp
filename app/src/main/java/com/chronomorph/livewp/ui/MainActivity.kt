@@ -7,15 +7,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import com.chronomorph.livewp.ui.screens.EditorScreen
-import com.chronomorph.livewp.ui.theme.ChronoMorphTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,10 +38,8 @@ class MainActivity : ComponentActivity() {
         }
         try {
             startActivity(intent)
-        } catch (e: Exception) {
-            // Fallback for some OEMs
-            val fallback = Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)
-            startActivity(fallback)
+        } catch (_: Exception) {
+            startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
         }
     }
 }
@@ -61,8 +56,5 @@ fun ChronoMorphTheme(content: @Composable () -> Unit) {
         onSurface = Color(0xFFE0E0E0),
         surfaceVariant = Color(0xFF1E1E2A)
     )
-    MaterialTheme(
-        colorScheme = darkScheme,
-        content = content
-    )
+    MaterialTheme(colorScheme = darkScheme, content = content)
 }

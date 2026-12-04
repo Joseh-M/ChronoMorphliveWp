@@ -1,142 +1,76 @@
-# ChronoMorph Live WP
+# ChronoMorphliveWp
 
-**ChronoMorphliveWp** — Turn any images, GIFs and videos into fully customizable live wallpapers.
+A no-ads live wallpaper for Android. Turn images, GIFs and videos into one living wallpaper with
+transitions, effects, collages, animated text, keyframes, audio and live Matrix-style themes.
 
-No ads • Fully offline • Dark-mode first • Consumer-ready architecture for a stable v1.
+* Package: `com.chronomorph.livewp` · min Android 8.0 (API 26) · target/compile API 36 (Google Play requirement for new apps since 31 Aug 2026)
+* No internet permission, no ads, no analytics. Files are read through Android's file picker (no storage permission).
+* Kotlin + OpenGL ES 2.0. Only three libraries: core-ktx, appcompat, recyclerview.
 
-## Features (v1.0.0 foundation)
+## Build without a Gradle wrapper (GitHub Actions only)
 
-- **Media**: Images, GIFs, Videos. Add multiple files or whole folders. Reorder sequence.
-- **Timing**: Switch interval from **1 second** upward. Input in seconds / hours / days / weeks.
-- **Transitions**: Fade, Crossfade, Slide (4 dirs), Zoom, Rotate, Blur, **Glitch**, Pixelate, Wipe, Circle Reveal, Morph, Dissolve and more. Independent duration control (100–3000+ ms).
-- **Effects**: Brightness, Contrast, Saturation, Hue, Blur, Sharpen, Vignette, Noise, Glitch, Pixelate, Bloom, Chromatic Aberration, Scanlines, CRT, Film Grain… Realtime intensity sliders.
-- **Text layers**: Add multiple animated text layers. 30+ text effects and ~50 animation styles (base set implemented + extensible). Independent timing from wallpaper switch. Keyframe-driven text content changes supported in the model.
-- **Keyframes**: Tracks for opacity, scale, rotation, position, hue, saturation, brightness, contrast, blur, color, intensity and text content. Easing options. Preview-oriented architecture.
-- **Collages**: 30 distinct presets + **Freeform**. Glitch available both as transition and as live effect.
-- **Quality**: Original / Enhanced levels. Design principle: **never drop quality**; enhancement is additive.
-- **Audio**: Optional audio from video files with volume control. Silent mode by default.
-- **Themes**: Built-in presets including classic **Matrix number rain**.
-- **UI**:
-  - Full-screen realtime preview.
-  - Bottom icon bar (small, non-dominant).
-  - Icons open **bottom-up collapsible panels** (~70% transparency, adjustable).
-  - Horizontal sliding category chips inside panels.
-  - Progressive disclosure — sliders appear when relevant.
-  - Fully dark-mode ready.
-- **No ads. No tracking. Works completely offline.**
+You do not need `gradlew` or `gradle-wrapper.jar`. `.github/workflows/build.yml` uses
+`gradle/actions/setup-gradle` to install Gradle 8.13 on the runner and calls plain `gradle`.
 
-## Project Structure
-
-```
-ChronoMorphliveWp/
-├── .github/
-│   └── workflows/
-│       ├── android-ci.yml      # CI: build on push / PR
-│       └── release.yml         # Release: build APK/AAB on tags + GitHub Release
-├── app/
-│   ├── build.gradle.kts
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       ├── java/com/chronomorph/livewp/
-│       │   ├── ChronoMorphApp.kt
-│       │   ├── models/WallpaperConfig.kt      # All data models, enums (30 collages, effects, 50 anims…)
-│       │   ├── service/ChronoMorphWallpaperService.kt  # Live wallpaper engine
-│       │   └── ui/
-│       │       ├── MainActivity.kt
-│       │       ├── screens/EditorScreen.kt    # Full editor UI matching your layout requests
-│       │       └── viewmodel/EditorViewModel.kt
-│       └── res/ …
-├── build.gradle.kts
-├── settings.gradle.kts
-└── README.md
-```
-
-## Build & Run
-
-### Requirements
-- Android Studio Ladybug (2024.2+) or newer (or latest stable)
-- JDK 17
-- Android SDK 35 / build-tools
-- A physical device or emulator with API 26+
-
-### Steps
-1. Open the `ChronoMorphliveWp` folder in Android Studio.
-2. Let Gradle sync (it will download dependencies).
-3. Connect a device or start an emulator.
-4. Click **Run**.
-
-### Generate a release APK / AAB (for Play Store or GitHub)
 ```bash
-./gradlew assembleRelease          # APK
-./gradlew bundleRelease            # AAB (preferred for Play Store)
+# from Termux, inside the project folder
+git init && git add . && git commit -m "ChronoMorphliveWp 1.0.0"
+git branch -M main
+git remote add origin https://github.com/Joseh-M/ChronoMorphliveWp.git
+git push -u origin main
 ```
-Sign the release with your own keystore (Android Studio → Build → Generate Signed Bundle / APK).
 
-> **Note**: The workflows use `gradle/actions/setup-gradle` and do **not** require a committed Gradle Wrapper. You can still generate one locally with Android Studio if you prefer.
+Open the repo's **Actions** tab. When the run finishes, download the `ChronoMorphliveWp-apk` artifact
+(debug APK, release APK and release AAB).
 
-## GitHub Actions
+**Publish on GitHub Releases:** `git tag v1.0.0 && git push origin v1.0.0`. The workflow attaches the release APK and AAB.
 
-Two workflows are included under `.github/workflows/`:
+### Signing (optional but needed for Google Play)
 
-| Workflow | File | Trigger | What it does |
-|----------|------|---------|--------------|
-| **Android CI** | `android-ci.yml` | Push / PR to `main`/`master`/`develop` + manual | Builds debug APK and uploads it as an artifact |
-| **Release** | `release.yml` | Push of tags matching `v*` (e.g. `v1.0.0`) + manual | Builds release APK + AAB, uploads artifacts, and creates a GitHub Release |
+Without secrets the release APK is signed with the debug key (installable, but not for Play).
+Create a keystore once (keep it safe, you cannot replace it later):
 
-### Notes
-- The CI and Release workflows install Gradle automatically via `gradle/actions/setup-gradle`. No local `gradlew` is required.
-- For releases: create a tag and push it
-  ```bash
-  git tag v1.0.0
-  git push origin v1.0.0
-  ```
-  The Release workflow will build the APK/AAB and attach them to a new GitHub Release.
-   ```
-   The Release workflow will build the APK/AAB and attach them to a new GitHub Release.
+```bash
+keytool -genkeypair -v -keystore release.jks -alias chrono -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 release.jks     # paste into the secret below
+```
 
-## Setting the Live Wallpaper
-1. Open the app → add media → configure effects / timing / etc.
-2. Tap the wallpaper icon (top right) or use system “Live Wallpaper” chooser.
-3. Select **ChronoMorph Live WP**.
+Repo → Settings → Secrets → Actions: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+Never commit the `.jks` file (it is in `.gitignore`).
 
-## Publishing Roadmap
+### Play Store checklist
+* Upload the **.aab**; enrol in Play App Signing. Icon: `store/icon-512.png`.
+* Privacy policy URL is still required. State: no data collected, no network access.
+* Content rating questionnaire, Data safety form ("no data collected"), and screenshots (phone).
+* Personal developer accounts must complete Google's closed-testing requirement before production. Check the current rules in Play Console.
+* If review is slow, ship the release APK on GitHub meanwhile.
 
-### GitHub (fastest)
-1. Create a new public repository.
-2. Push this project.
-3. Create a Release and attach the signed APK (and/or AAB).
-4. Optionally add screenshots and a short demo video.
+## Using the app
+Full-screen live preview with a row of small round icons at the bottom (transparency adjustable in Settings).
+Tapping one slides up a 70 %-opaque panel with collapsible sections; tap the preview to close it, tap again to hide all controls.
 
-### Google Play Store
-1. Create a Google Play Console developer account (one-time fee).
-2. Create the app listing (name, short/long description, screenshots, feature graphic).
-3. Complete the content rating questionnaire.
-4. Add a privacy policy (required). Because the app is offline and does not collect personal data you can host a simple static page.
-5. Upload the signed **AAB**.
-6. Fill in Data safety form (declare “No data collected”).
-7. Submit for review.
+| Icon | What it does |
+|---|---|
+| 🖼 Media | Add files / whole folders (sub-folders included), drag ≡ to reorder, A–Z / reverse / shuffle, ✨ enhance per file or all |
+| ⏱ Timing | Switch every 1 s … weeks (any number, units sec/min/hrs/days/weeks), shuffle, 30 transitions incl. Glitch, duration slider, test button, random mode |
+| 🎨 Look | Resize (fill/fit/stretch, zoom, pan, parallax, Ken Burns), colour (hue, saturation, …), 8 live effects incl. glitch, quality enhance. Every ◆ opens keyframes |
+| ▦ Collage | 30 presets + free-form, per-cell move/resize/fit/media, gap, rounded corners, borders, background |
+| Aa Text | Multiple layers, 30 effects with live previews, 49 animations, own timing, fonts, keyframes for colour/size/position/words |
+| ◆ Keyframes | Timeline with draggable keys, scrubbing with live preview, easing; hue, saturation, brightness, contrast, blur, zoom, glitch, mask and text properties |
+| ♪ Audio | Background track, volume, optional video sound |
+| ✨ Themes | Matrix rain (green/blue/red), binary rain, starfield, synthwave, aurora, bokeh, fireflies, snowfall |
+| ◐ Mask | Customisable linear/radial gradient mask with alpha, keyframable |
+| ⚙ Settings | Menu transparency, light/dark/system, fps, battery saver, double-tap skip, backup/restore |
 
-**Tip**: Start with an internal / closed testing track to catch device-specific issues before production.
+Press **Set wallpaper** once; later edits update the live wallpaper immediately.
 
-## Architecture Notes for Stability
+## Performance design
+* One GL renderer drives both the preview and the wallpaper; decoding happens on background threads.
+* Images are decoded to exactly the size the target cell needs (never below it, never above the GPU limit).
+* Max 4 simultaneous video decoders; extra videos in big collages show a poster frame. Unused media are released every frame.
+* Frame-rate cap and battery saver; rendering and players pause when the wallpaper is hidden.
 
-- Single `ExoPlayer` instance recycled between video items — avoids resource exhaustion.
-- Wallpaper service never crashes the process on media errors (try/catch around canvas + player).
-- Config persisted via SharedPreferences + Gson (simple, reliable for v1). Can migrate to DataStore later.
-- Preview uses Coil (supports GIF + video frames). Wallpaper service currently draws a stable placeholder + Matrix theme; full OpenGL / RenderEffect pipeline for effects & video surfaces is the main next engineering step.
-- All heavy enums (30 collages, text effects, animations, transitions) are already modelled so the UI and future renderer can expand without breaking saved configs.
-
-## Next Engineering Priorities (post-v1)
-1. Full video surface rendering inside the `WallpaperService` (SurfaceTexture / Media3 video renderer).
-2. Real-time effect pipeline (ColorMatrix + RenderEffect / custom GLSL for Glitch, Bloom, etc.).
-3. Keyframe evaluation + interpolation every frame.
-4. Freeform collage drag handles in the editor.
-5. Proper recursive folder import with `DocumentFile`.
-6. Optional AI upscale hook behind the “Super Resolution” quality level.
-
-## License
-You own this project. Suggested: MIT or proprietary, your choice.
-
----
-
-Built as a solid, presentable foundation matching the full feature list you specified. Focus was placed on clean architecture, the exact UI layout you requested (fullscreen preview + bottom collapsible transparent menus), comprehensive data models, and crash-resistant wallpaper service so the first public version feels stable.
+## Known limits (v1.0.0)
+* Animated GIFs need Android 9+ (API 28); on Android 8 they show the first frame.
+* Folders are scanned when added; re-add a folder to pick up new files.
+* Keyframe timeline edits one property track at a time.

@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">ChronoMorphliveWp</string>
-    <string name="wallpaper_desc">Ad-free live wallpaper with collages, independent loops, transitions, effects, and keyframes.</string>
+    <string name="app_name">ChronoMorph</string>
+    <string name="wallpaper_description">Turn images, GIFs and videos into a live wallpaper with transitions, effects, collages and animated text. No ads.</string>
 </resources>

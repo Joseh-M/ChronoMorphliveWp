@@ -98,6 +98,8 @@ class MainActivity : AppCompatActivity() {
         glView.preserveEGLContextOnPause = true
         renderer = WpRenderer(applicationContext, true)
         renderer.setConfig(cfg.deepCopy())
+        var errShown = false
+        renderer.onError = { msg -> if (!errShown) { errShown = true; Crash.showText(this, "ChronoMorph graphics error (please screenshot)", msg) } }
         glView.setRenderer(renderer)
         glView.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         glView.setOnClickListener { onPreviewTap() }
@@ -122,6 +124,7 @@ class MainActivity : AppCompatActivity() {
             topBar.setPadding(ui.dp(12), top.top + ui.dp(8), ui.dp(12), 0)
             insets
         }
+        Crash.showPending(this)
         if (!Store.seenHint(this)) { Store.setSeenHint(this); toast("Tap a menu icon below to start. Tap the preview to hide the controls.") }
     }
 
@@ -228,7 +231,12 @@ class MainActivity : AppCompatActivity() {
             "media" -> "Media & order"; "timing" -> "Timing & transitions"; "look" -> "Look & effects"; "collage" -> "Collage"
             "text" -> "Text"; "keys" -> "Keyframes"; "audio" -> "Audio"; "themes" -> "Themes"; "mask" -> "Gradient mask"; else -> "Settings"
         }
-        val content = panels.build(id)
+        val content: View = try { panels.build(id) } catch (t: Throwable) {
+            TextView(this).also {
+                it.text = "Panel error (please screenshot this):\n\n" + android.util.Log.getStackTraceString(t)
+                it.setTextColor(ui.fg); it.textSize = 10f; it.setTextIsSelectable(true); it.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(14))
+            }
+        }
         panelBody.removeAllViews()
         if (id == "media") panelBody.addView(content, FrameLayout.LayoutParams(-1, maxPanelH))
         else {

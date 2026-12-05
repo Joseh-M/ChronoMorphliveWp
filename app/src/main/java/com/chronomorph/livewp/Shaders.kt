@@ -61,7 +61,7 @@ void main() {
 }
 """
 
-    const val MAIN_FRAG = """
+    const val CELL_FRAG = """
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -78,10 +78,6 @@ uniform float uProg;
 uniform int uTrans;
 uniform float uTime;
 uniform float uAspect;
-uniform vec4 uAdj;
-uniform vec4 uFx1;
-uniform vec4 uFx2;
-uniform vec4 uFx3;
 uniform vec4 uCell;
 uniform vec4 uBorder;
 uniform vec4 uBg;
@@ -92,11 +88,10 @@ bool inb(vec2 t) { return t.x >= 0.0 && t.x <= 1.0 && t.y >= 0.0 && t.y <= 1.0; 
 
 vec4 smp(sampler2D s, vec2 t, float enh, vec2 d) {
     vec4 c = texture2D(s, t);
-    float k = uFx3.w + enh;
-    if (k > 0.001 && uFx1.x < 0.001) {
+    if (enh > 0.001) {
         vec3 n = texture2D(s, t + vec2(d.x, 0.0)).rgb + texture2D(s, t - vec2(d.x, 0.0)).rgb
                + texture2D(s, t + vec2(0.0, d.y)).rgb + texture2D(s, t - vec2(0.0, d.y)).rgb;
-        c.rgb = clamp(c.rgb + (c.rgb - n * 0.25) * k * 1.6, 0.0, 1.0);
+        c.rgb = clamp(c.rgb + (c.rgb - n * 0.25) * enh * 1.6, 0.0, 1.0);
     }
     return c;
 }
@@ -247,6 +242,44 @@ vec4 trans(vec2 uv) {
     return sampA(vec2(uv.x - gap, uv.y));
 }
 
+void main() {
+    vec4 c = trans(vUV);
+    float alpha = 1.0;
+    vec3 col = c.rgb;
+    if (uCell.z > 0.5 || uCell.w > 0.5) {
+        vec2 pc = (vUV - 0.5) * uCell.xy;
+        vec2 hs = uCell.xy * 0.5;
+        float rad = min(uCell.z, min(hs.x, hs.y));
+        vec2 d = abs(pc) - hs + vec2(rad);
+        float sd = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rad;
+        alpha = clamp(0.5 - sd, 0.0, 1.0);
+        float bm = clamp(sd + uCell.w + 0.5, 0.0, 1.0) * step(0.5, uCell.w);
+        col = mix(col, uBorder.rgb, bm * uBorder.a);
+    }
+    gl_FragColor = vec4(col * alpha, alpha);
+}
+"""
+
+    const val FX_FRAG = """
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vUV;
+uniform sampler2D uScene;
+uniform float uTime;
+uniform float uAspect;
+uniform vec2 uRes;
+uniform vec4 uAdj;
+uniform vec4 uFx1;
+uniform vec4 uFx2;
+uniform vec4 uFx3;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+vec3 sc(vec2 uv) { return texture2D(uScene, vec2(uv.x, 1.0 - uv.y)).rgb; }
+
 vec3 hueShift(vec3 c, float a) {
     const mat3 toYIQ = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);
     const mat3 fromYIQ = mat3(1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703);
@@ -272,26 +305,30 @@ void main() {
         off.x += 0.012 * gl * burst;
     }
     off += (uv - 0.5) * uFx3.x * 0.03;
-    vec4 c;
+    vec3 col;
     if (length(off) > 0.0001) {
-        c = vec4(trans(uv + off).r, trans(uv).g, trans(uv - off).b, 1.0);
+        col = vec3(sc(uv + off).r, sc(uv).g, sc(uv - off).b);
     } else {
-        c = trans(uv);
+        col = sc(uv);
     }
     if (uFx1.x > 0.001) {
         float r = uFx1.x * 0.02;
-        vec3 acc = c.rgb;
-        acc += trans(uv + vec2(r, 0.0)).rgb;
-        acc += trans(uv - vec2(r, 0.0)).rgb;
-        acc += trans(uv + vec2(0.0, r * uAspect)).rgb;
-        acc += trans(uv - vec2(0.0, r * uAspect)).rgb;
-        acc += trans(uv + vec2(r, r * uAspect) * 0.7).rgb;
-        acc += trans(uv - vec2(r, r * uAspect) * 0.7).rgb;
-        acc += trans(uv + vec2(r, -r * uAspect) * 0.7).rgb;
-        acc += trans(uv - vec2(r, -r * uAspect) * 0.7).rgb;
-        c.rgb = acc / 9.0;
+        float ry = r * uAspect;
+        vec3 acc = col;
+        acc += sc(uv + vec2(r, 0.0));
+        acc += sc(uv - vec2(r, 0.0));
+        acc += sc(uv + vec2(0.0, ry));
+        acc += sc(uv - vec2(0.0, ry));
+        acc += sc(uv + vec2(r, ry) * 0.7);
+        acc += sc(uv - vec2(r, ry) * 0.7);
+        acc += sc(uv + vec2(r, -ry) * 0.7);
+        acc += sc(uv - vec2(r, -ry) * 0.7);
+        col = acc / 9.0;
+    } else if (uFx3.w > 0.001) {
+        vec2 d = 1.0 / uRes;
+        vec3 n = sc(uv + vec2(d.x, 0.0)) + sc(uv - vec2(d.x, 0.0)) + sc(uv + vec2(0.0, d.y)) + sc(uv - vec2(0.0, d.y));
+        col = clamp(col + (col - n * 0.25) * uFx3.w * 1.6, 0.0, 1.0);
     }
-    vec3 col = c.rgb;
     col = (col - 0.5) * uAdj.w + 0.5 + uAdj.z;
     float l = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(l), col, uAdj.y);
@@ -303,21 +340,9 @@ void main() {
     if (uFx2.x > 0.001) { float lg = dot(col, vec3(0.299, 0.587, 0.114)); col = mix(col, vec3(lg), uFx2.x); }
     if (uFx2.y > 0.001) { float n = mix(256.0, 3.0, uFx2.y); col = floor(col * n + 0.5) / n; }
     if (uFx2.w > 0.001) { col *= 1.0 - uFx2.w * 0.5 * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159)); }
-    if (uFx1.y > 0.001) { float v = smoothstep(0.85, 0.15, length((uv0 - 0.5) * vec2(1.0, 1.0))); col *= mix(1.0, v, uFx1.y); }
-    if (uFx1.z > 0.001) { col += (hash(uv0 * uCell.xy + fract(uTime)) - 0.5) * uFx1.z * 0.4; }
-    col = clamp(col, 0.0, 1.0);
-    float alpha = 1.0;
-    if (uCell.z > 0.5 || uCell.w > 0.5) {
-        vec2 pc = (uv0 - 0.5) * uCell.xy;
-        vec2 hs = uCell.xy * 0.5;
-        float rad = min(uCell.z, min(hs.x, hs.y));
-        vec2 d = abs(pc) - hs + vec2(rad);
-        float sd = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rad;
-        alpha = clamp(0.5 - sd, 0.0, 1.0);
-        float bm = clamp(sd + uCell.w + 0.5, 0.0, 1.0) * step(0.5, uCell.w);
-        col = mix(col, uBorder.rgb, bm * uBorder.a);
-    }
-    gl_FragColor = vec4(col * alpha, alpha);
+    if (uFx1.y > 0.001) { float v = 1.0 - smoothstep(0.15, 0.85, length(uv0 - 0.5)); col *= mix(1.0, v, uFx1.y); }
+    if (uFx1.z > 0.001) { col += (hash(uv0 * uRes + fract(uTime)) - 0.5) * uFx1.z * 0.4; }
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
 }

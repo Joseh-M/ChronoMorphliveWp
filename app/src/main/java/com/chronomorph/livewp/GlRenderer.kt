@@ -86,6 +86,20 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
     private val used = HashSet<String>()
 
     private var mainProg: Prog? = null
+    private var fxProg: Prog? = null
+    private var sceneTex = 0
+    private var sceneFbo = 0
+    private var sceneOk = false
+    var onError: ((String) -> Unit)? = null
+    private var lastReported = ""
+    private val ui = Handler(android.os.Looper.getMainLooper())
+
+    private fun report(msg: String) {
+        Log.e(TAG, msg)
+        if (msg == lastReported) return
+        lastReported = msg
+        ui.post { onError?.invoke(msg) }
+    }
     private var maskProg: Prog? = null
     private var overlayProg: Prog? = null
     private var oesProg: Prog? = null
@@ -126,12 +140,12 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
         for (s in slots.values) s.release(false)
         slots.clear(); used.clear()
         ovTex = 0; ovAlloc = false
-        try {
-            mainProg = Prog(Shaders.VERT, Shaders.MAIN_FRAG)
-            maskProg = Prog(Shaders.VERT, Shaders.MASK_FRAG)
-            overlayProg = Prog(Shaders.VERT, Shaders.OVERLAY_FRAG)
-        } catch (t: Throwable) { Log.e(TAG, "shader error", t); mainProg = null }
-        try { oesProg = Prog(Shaders.OES_VERT, Shaders.OES_FRAG) } catch (t: Throwable) { Log.e(TAG, "oes shader error", t); oesProg = null }
+        sceneTex = 0; sceneFbo = 0; sceneOk = false
+        mainProg = try { Prog(Shaders.VERT, Shaders.CELL_FRAG) } catch (t: Throwable) { report("Cell shader failed: " + t.message); null }
+        fxProg = try { Prog(Shaders.VERT, Shaders.FX_FRAG) } catch (t: Throwable) { report("Effects shader failed: " + t.message); null }
+        maskProg = try { Prog(Shaders.VERT, Shaders.MASK_FRAG) } catch (t: Throwable) { report("Mask shader failed: " + t.message); null }
+        overlayProg = try { Prog(Shaders.VERT, Shaders.OVERLAY_FRAG) } catch (t: Throwable) { report("Overlay shader failed: " + t.message); null }
+        oesProg = try { Prog(Shaders.OES_VERT, Shaders.OES_FRAG) } catch (t: Throwable) { report("Video shader failed: " + t.message); null }
         val a = IntArray(1)
         GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, a, 0)
         maxTex = if (a[0] > 0) a[0] else 2048
@@ -143,11 +157,30 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
         GLES20.glViewport(0, 0, width, height)
         ovBmp?.recycle(); ovBmp = null; ovCanvas = null; ovAlloc = false
         if (ovTex != 0) { GLES20.glDeleteTextures(1, intArrayOf(ovTex), 0); ovTex = 0 }
+        makeScene(width, height)
+    }
+
+    private fun makeScene(w: Int, h: Int) {
+        try {
+            if (sceneFbo != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(sceneFbo), 0)
+            if (sceneTex != 0) GLES20.glDeleteTextures(1, intArrayOf(sceneTex), 0)
+            sceneTex = newTexture()
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+            val f = IntArray(1)
+            GLES20.glGenFramebuffers(1, f, 0)
+            sceneFbo = f[0]
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFbo)
+            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, sceneTex, 0)
+            val st = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            sceneOk = st == GLES20.GL_FRAMEBUFFER_COMPLETE
+            if (!sceneOk) report("Offscreen buffer incomplete (status $st). Effects disabled.")
+        } catch (t: Throwable) { sceneOk = false; report("Offscreen buffer failed: " + t.message) }
     }
 
     override fun onDrawFrame(gl: GL10?) {
         limitFps()
-        try { frame() } catch (t: Throwable) { Log.e(TAG, "frame error", t) }
+        try { frame() } catch (t: Throwable) { report("Frame error: " + Log.getStackTraceString(t)) }
     }
 
     private fun limitFps() {
@@ -327,33 +360,32 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
             s.setVolume(if (c.videoAudio && s === primary) 1f else 0f)
         }
 
-        // ---- draw
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        // ---- draw cells (into the offscreen scene when effects are available)
+        val mp = mainProg
+        val fp = fxProg
+        val useScene = sceneOk && fp != null
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, if (useScene) sceneFbo else 0)
         GLES20.glViewport(0, 0, W, H)
         GLES20.glClearColor(Color.red(c.bg) / 255f, Color.green(c.bg) / 255f, Color.blue(c.bg) / 255f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
 
-        val mp = mainProg
+        val hue = ev.n("g", "hue", c.hue); val sat = ev.n("g", "sat", c.sat)
+        val bright = ev.n("g", "bright", c.bright); val contrast = ev.n("g", "contrast", c.contrast)
+        val blur = ev.n("g", "blur", c.blur); val vig = ev.n("g", "vignette", c.vignette)
+        val glitch = ev.n("g", "glitch", c.glitch)
+        var zoom = ev.n("g", "zoom", c.zoom)
+        var panX = c.panX
+        var panY = c.panY
+        if (c.kenBurns) { val kb = ts * 0.15f; zoom *= 1.1f + 0.08f * sin(kb); panX += 0.6f * sin(kb * 0.7f); panY += 0.4f * cos(kb * 0.5f) }
+        if (c.parallax > 0f) { zoom = max(zoom, 1f + 0.2f * c.parallax); panX += (scrollX - 0.5f) * 2f * c.parallax }
+
         if (mp != null && n > 0) {
             GLES20.glUseProgram(mp.id)
-            val hue = ev.n("g", "hue", c.hue); val sat = ev.n("g", "sat", c.sat)
-            val bright = ev.n("g", "bright", c.bright); val contrast = ev.n("g", "contrast", c.contrast)
-            val blur = ev.n("g", "blur", c.blur); val vig = ev.n("g", "vignette", c.vignette)
-            val glitch = ev.n("g", "glitch", c.glitch)
-            var zoom = ev.n("g", "zoom", c.zoom)
-            var panX = c.panX; val panY0 = c.panY
-            var panY = panY0
-            if (c.kenBurns) { val kb = ts * 0.15f; zoom *= 1.1f + 0.08f * sin(kb); panX += 0.6f * sin(kb * 0.7f); panY += 0.4f * cos(kb * 0.5f) }
-            if (c.parallax > 0f) { zoom = max(zoom, 1f + 0.2f * c.parallax); panX += (scrollX - 0.5f) * 2f * c.parallax }
-            GLES20.glUniform1f(mp.u("uTime"), ts % 600f)
-            GLES20.glUniform4f(mp.u("uAdj"), (hue * PI / 180.0).toFloat(), sat, bright, contrast)
-            GLES20.glUniform4f(mp.u("uFx1"), blur, vig, c.grain, c.sepia)
-            GLES20.glUniform4f(mp.u("uFx2"), c.gray, c.poster, c.pixel, c.scan)
-            GLES20.glUniform4f(mp.u("uFx3"), c.chroma, c.wave, glitch, c.sharpen)
             col4(mp, "uBorder", c.borderColor)
             col4(mp, "uBg", c.bg)
+            GLES20.glUniform1f(mp.u("uTime"), ts % 600f)
             GLES20.glUniform1i(mp.u("uTexA"), 0)
             GLES20.glUniform1i(mp.u("uTexB"), 1)
 
@@ -389,6 +421,27 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
                 drawQuad()
             }
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        }
+
+        // ---- effects pass: scene -> screen
+        if (useScene && fp != null) {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            GLES20.glViewport(0, 0, W, H)
+            GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glUseProgram(fp.id)
+            GLES20.glUniform4f(fp.u("uRect"), 0f, 0f, 1f, 1f)
+            GLES20.glUniform1f(fp.u("uTime"), ts % 600f)
+            GLES20.glUniform1f(fp.u("uAspect"), W.toFloat() / H.toFloat())
+            GLES20.glUniform2f(fp.u("uRes"), W.toFloat(), H.toFloat())
+            GLES20.glUniform4f(fp.u("uAdj"), (hue * PI / 180.0).toFloat(), sat, bright, contrast)
+            GLES20.glUniform4f(fp.u("uFx1"), blur, vig, c.grain, c.sepia)
+            GLES20.glUniform4f(fp.u("uFx2"), c.gray, c.poster, c.pixel, c.scan)
+            GLES20.glUniform4f(fp.u("uFx3"), c.chroma, c.wave, glitch, c.sharpen)
+            GLES20.glUniform1i(fp.u("uScene"), 0)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sceneTex)
+            drawQuad()
+            GLES20.glEnable(GLES20.GL_BLEND)
         }
 
         // ---- gradient mask

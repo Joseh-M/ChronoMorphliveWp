@@ -341,7 +341,8 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
                 for (k in 0 until cnt) {
                     val cell = cells[k]
                     val cw = max(4f, cell.w * W - 2 * gp); val ch = max(4f, cell.h * H - 2 * gp)
-                    val rw = ((cw / 256f).toInt() + 1) * 256; val rh = ((ch / 256f).toInt() + 1) * 256
+                    val zf = max(1f, max(c.zoom, if (c.kenBurns || c.parallax > 0f) 1.25f else 1f))
+                    val rw = (((cw * zf) / 64f).toInt() + 1) * 64; val rh = (((ch * zf) / 64f).toInt() + 1) * 64
                     val ia: Int; val ib: Int
                     if (cell.media in 0 until n) { ia = cell.media; ib = ia }
                     else { ia = order[((idx + k) % n).toInt()]; ib = order[((idx + k + 1) % n).toInt()] }
@@ -410,8 +411,13 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
                 GLES20.glUniform4f(mp.u("uRect"), cx / W, cy / H, cw / W, ch / H)
                 GLES20.glUniform4f(mp.u("uXfA"), xfA[0], xfA[1], xfA[2], xfA[3])
                 GLES20.glUniform4f(mp.u("uXfB"), xfB[0], xfB[1], xfB[2], xfB[3])
-                GLES20.glUniform1f(mp.u("uEnhA"), if (c.enhanceAll) max(itA.enhance, 0.6f) else itA.enhance)
-                GLES20.glUniform1f(mp.u("uEnhB"), if (c.enhanceAll) max(itB.enhance, 0.6f) else itB.enhance)
+                // global sharpen + per-file enhance + automatic crispness boost for images shown above native size
+                val upA = cw / max(1f, a.w * xfA[0]); val upB = cw / max(1f, b.w * xfB[0])
+                val autoA = if (itA.kind == KIND_THEME) 0f else ((upA - 1.05f) * 0.5f).coerceIn(0f, 0.45f)
+                val autoB = if (itB.kind == KIND_THEME) 0f else ((upB - 1.05f) * 0.5f).coerceIn(0f, 0.45f)
+                GLES20.glUniform1f(mp.u("uEnhA"), c.sharpen + (if (c.enhanceAll) max(itA.enhance, 0.6f) else itA.enhance) + autoA)
+                GLES20.glUniform1f(mp.u("uEnhB"), c.sharpen + (if (c.enhanceAll) max(itB.enhance, 0.6f) else itB.enhance) + autoB)
+                GLES20.glUniform4f(mp.u("uInvSz"), 1f / a.w, 1f / a.h, 1f / b.w, 1f / b.h)
                 GLES20.glUniform1f(mp.u("uProg"), p)
                 GLES20.glUniform1i(mp.u("uTrans"), trType)
                 GLES20.glUniform1f(mp.u("uAspect"), cw / ch)
@@ -436,7 +442,7 @@ class WpRenderer(val ctx: Context, val isPreview: Boolean) : GLSurfaceView.Rende
             GLES20.glUniform4f(fp.u("uAdj"), (hue * PI / 180.0).toFloat(), sat, bright, contrast)
             GLES20.glUniform4f(fp.u("uFx1"), blur, vig, c.grain, c.sepia)
             GLES20.glUniform4f(fp.u("uFx2"), c.gray, c.poster, c.pixel, c.scan)
-            GLES20.glUniform4f(fp.u("uFx3"), c.chroma, c.wave, glitch, c.sharpen)
+            GLES20.glUniform4f(fp.u("uFx3"), c.chroma, c.wave, glitch, 0f)
             GLES20.glUniform1i(fp.u("uScene"), 0)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sceneTex)

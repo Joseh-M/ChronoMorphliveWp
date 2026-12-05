@@ -95,6 +95,8 @@ class MainActivity : AppCompatActivity() {
         root.setBackgroundColor(Color.BLACK)
         glView = GLSurfaceView(this)
         glView.setEGLContextClientVersion(2)
+        glView.setEGLConfigChooser(8, 8, 8, 0, 0, 0)
+        glView.holder.setFormat(android.graphics.PixelFormat.RGBX_8888)
         glView.preserveEGLContextOnPause = true
         renderer = WpRenderer(applicationContext, true)
         renderer.setConfig(cfg.deepCopy())

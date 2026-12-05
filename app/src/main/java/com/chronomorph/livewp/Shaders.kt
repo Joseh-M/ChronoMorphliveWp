@@ -81,6 +81,7 @@ uniform float uAspect;
 uniform vec4 uCell;
 uniform vec4 uBorder;
 uniform vec4 uBg;
+uniform vec4 uInvSz;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -99,13 +100,13 @@ vec4 smp(sampler2D s, vec2 t, float enh, vec2 d) {
 vec4 sampA(vec2 uv) {
     vec2 t = uv * uXfA.xy + uXfA.zw;
     if (!inb(t)) return vec4(uBg.rgb, 1.0);
-    return smp(uTexA, t, uEnhA, uXfA.xy / uCell.xy);
+    return smp(uTexA, t, uEnhA, max(uXfA.xy / uCell.xy, uInvSz.xy));
 }
 
 vec4 sampB(vec2 uv) {
     vec2 t = uv * uXfB.xy + uXfB.zw;
     if (!inb(t)) return vec4(uBg.rgb, 1.0);
-    return smp(uTexB, t, uEnhB, uXfB.xy / uCell.xy);
+    return smp(uTexB, t, uEnhB, max(uXfB.xy / uCell.xy, uInvSz.zw));
 }
 
 vec2 rot2(vec2 v, float a) {

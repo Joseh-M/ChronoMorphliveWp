@@ -37,6 +37,7 @@ object Loader {
                     val s = scaleFor(iw, ih, reqW, reqH, maxTex)
                     if (s < 1f) dec.setTargetSize(max(1, (iw * s).toInt()), max(1, (ih * s).toInt()))
                     dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE)
+                    dec.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
                 }
             }
             val o = BitmapFactory.Options(); o.inJustDecodeBounds = true
@@ -121,7 +122,8 @@ class BitmapSlot(r: WpRenderer, item: MediaItem, reqW: Int, reqH: Int, private v
         val uri = Uri.parse(item.uri)
         if (item.kind == KIND_THEME) {
             theme = ThemePainter(item.themeId, item.color)
-            w = max(240, (r.width * 0.6f).toInt()); h = max(240, (r.height * 0.6f).toInt())
+            val sc = min(1f, 2400f / max(r.width, r.height))
+            w = max(240, (r.width * sc).toInt()); h = max(240, (r.height * sc).toInt())
         } else {
             r.io.execute {
                 try {

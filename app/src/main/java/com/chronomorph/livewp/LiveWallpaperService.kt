@@ -34,6 +34,7 @@ class LiveWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
+            surfaceHolder.setFormat(android.graphics.PixelFormat.RGBX_8888)
             val app = applicationContext
             cfg = Store.load(app)
             val r = WpRenderer(app, false)
@@ -42,6 +43,7 @@ class LiveWallpaperService : WallpaperService() {
             audio = AudioController(app)
             val v = GLView(this@LiveWallpaperService)
             v.setEGLContextClientVersion(2)
+            v.setEGLConfigChooser(8, 8, 8, 0, 0, 0)
             v.setRenderer(r)
             v.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             glView = v
